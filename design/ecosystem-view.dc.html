@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Network Canvas — ecosystem view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FBFAF7}
+a{color:#2F5FD0}a:hover{color:#1E449E}
+.reset{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:inherit}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .25s, transform .3s}
+.node:focus-visible,.reset:focus-visible{outline:2px solid #2F5FD0;outline-offset:3px;border-radius:8px}
+.edge{position:absolute;height:1.5px;transform-origin:0 50%;transition:opacity .25s}
+.searchbar{opacity:.78;transition:opacity .2s, background .2s, box-shadow .2s}
+.searchbar:hover{opacity:.92}
+.searchbar:focus-within{opacity:1;background:rgba(255,255,255,0.96);box-shadow:0 8px 28px rgba(27,31,39,0.14)}
+.searchbar input::placeholder{color:#6B7280}
+.searchbar input:focus{outline:none}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; background: #FBFAF7; color: #1B1F27; font-family: Inter, system-ui, sans-serif; font-size: 14px">
+
+  <aside aria-hidden="{{ asideHidden }}" style="flex: 0 0 {{ asideW }}px; max-width: 300px; overflow: hidden; transition: flex-basis .35s ease; border-right: 1px solid #E4E2DC; background: #FFFFFF">
+   <div style="width: 300px; box-sizing: border-box; padding: 28px 24px; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <svg width="40" height="40" viewBox="0 0 36 36" role="img" aria-label="Kinship logo"><rect width="36" height="36" rx="10" fill="#1B1F27"></rect><g transform="rotate(-9 18 18)"><rect x="9.5" y="7.5" width="4.4" height="21" rx="1.2" fill="#FFFFFF"></rect><polygon points="13.9,16.2 22.6,7.5 28,7.5 13.9,21.6" fill="#FFFFFF"></polygon><polygon points="16.4,19.2 20.9,19.2 25,23.6 20.5,23.6" fill="#FFFFFF"></polygon><polygon points="20.5,23.6 25,23.6 28.6,28.5" fill="#8FB0F5"></polygon><polygon points="20.5,23.6 28.6,28.5 22.6,28.5" fill="#5C86E6"></polygon></g></svg>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; color: #1B1F27">Kinship</h1>
+        <p style="margin: 0; color: #5E6573; font-size: 13px">Your word is your bond.&nbsp;</p>
+      </div>
+    </div>
+
+    <section aria-label="Selected object" style="position: relative; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 14px; border: 1px solid #E4E2DC; background: #FBFAF7">
+      <button class="reset" onClick="{{ deselect }}" aria-label="Close details" style="position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3A404C" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 32px">
+        <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">{{ sel.typeLabel }}</span>
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; color: #1B1F27">{{ sel.name }}</h2>
+        <p style="margin: 0; color: #3A404C; line-height: 1.45; font-size: 13px">{{ sel.meta }}</p>
+      </div>
+      <sc-if value="{{ sel.isGhost }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px dashed #8A909C">
+          <span style="color: #1B1F27; font-weight: 500; font-size: 13px">Ghost: not yet a relationship</span>
+          <button class="reset" onClick="{{ sel.promote }}" style="min-height: 44px; padding: 0 14px; border-radius: 10px; background: #1B1F27; color: #FFFFFF; font-weight: 600; text-align: center">Mark as known</button>
+        </div>
+      </sc-if>
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Context</span>
+        <span style="line-height: 1.45; color: #1B1F27; font-size: 13px">{{ sel.ctx }}</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Connected to</span>
+        <sc-for list="{{ sel.links }}" as="l" hint-placeholder-count="3">
+          <button class="reset" onClick="{{ l.pick }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #E4E2DC; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+            <span style="color: #1B1F27">{{ l.name }}</span><span style="font-size: 12px; color: #5E6573">{{ l.type }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button class="reset" style="flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D6CF; background: #FFFFFF; text-align: center">Add note</button>
+        <button class="reset" style="flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D9D6CF; background: #FFFFFF; text-align: center">Link opportunity</button>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Sources</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{ sel.sources }}" as="sr" hint-placeholder-count="2">
+          <span style="padding: 6px 10px; border-radius: 8px; background: #F1EFEA; font-size: 13px">{{ sr.label }}</span>
+        </sc-for>
+      </div>
+    </div>
+   </div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; align-self: flex-start">
+
+    <div style="position: relative; height: 900px; display: flex; flex-direction: column">
+    <div ref="{{ setBox }}" style="position: relative; flex: 1; min-height: 0; overflow: auto; background: #F6F5F1">
+      <div style="position: relative; width: {{ zw }}px; height: {{ zh }}px; margin: 24px 0">
+      <div style="position: absolute; left: 0; top: 0; width: 1800px; height: 640px; transform: scale({{ zoom }}); transform-origin: 0 0; transition: transform .2s">
+        <div onClick="{{ deselect }}" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1800px; height: 640px"></div>
+        <img src="/_blob/9f35333d05788113dd77dbd6753166c9" alt="" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1800px; height: 640px; pointer-events: none; user-select: none">
+
+        <sc-for list="{{ edges }}" as="e" hint-placeholder-count="24">
+          <div class="edge" style="left: {{ e.x }}px; top: {{ e.y }}px; width: {{ e.len }}px; transform: rotate({{ e.ang }}deg); background: {{ e.color }}; opacity: {{ e.op }}"></div>
+        </sc-for>
+
+        <sc-for list="{{ nodes }}" as="n" hint-placeholder-count="28">
+          <button class="reset node" onClick="{{ n.pick }}" aria-label="{{ n.aria }}" style="left: {{ n.x }}px; top: {{ n.y }}px; opacity: {{ n.op }}; visibility: {{ n.vis }}; transform: translate(-50%, -50%) scale({{ n.sc }}); z-index: {{ n.z }}">
+            <sc-if value="{{ n.isKnown }}" hint-placeholder-val="{{ false }}">
+              <span style="width: 46px; height: 46px; border-radius: 50%; box-sizing: border-box; border: 2px solid #2F5FD0; background: #EAF0FD; color: #1B2A4A; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; box-shadow: {{ n.ring }}">{{ n.mono }}</span>
+            </sc-if>
+            <sc-if value="{{ n.isGhost }}" hint-placeholder-val="{{ false }}">
+              <span style="width: 42px; height: 42px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #8A909C; background: rgba(255,255,255,0.7); color: #5E6573; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 13px; box-shadow: {{ n.ring }}">{{ n.mono }}</span>
+            </sc-if>
+            <sc-if value="{{ n.isCompany }}" hint-placeholder-val="{{ false }}">
+              <span style="width: 46px; height: 46px; border-radius: 12px; background: #1B1F27; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; box-shadow: {{ n.ring }}">{{ n.mono }}</span>
+            </sc-if>
+            <sc-if value="{{ n.isInvestor }}" hint-placeholder-val="{{ false }}">
+              <span style="width: 34px; height: 34px; margin: 6px; transform: rotate(45deg); border-radius: 6px; background: #7C5CD6; box-shadow: {{ n.ring }}"></span>
+            </sc-if>
+            <sc-if value="{{ n.isOpp }}" hint-placeholder-val="{{ false }}">
+              <span style="width: 42px; height: 42px; border-radius: 10px; box-sizing: border-box; border: 2px solid #2E8B47; background: #E6F5EA; display: flex; align-items: center; justify-content: center; box-shadow: {{ n.ring }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E8B47" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg></span>
+            </sc-if>
+            <sc-if value="{{ n.isIndustry }}" hint-placeholder-val="{{ false }}">
+              <span style="padding: 10px 18px; border-radius: 999px; border: 1.5px solid #B86E00; background: {{ n.pillBg }}; color: {{ n.pillFg }}; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; white-space: nowrap; box-shadow: {{ n.ring }}">{{ n.name }}</span>
+            </sc-if>
+            <sc-if value="{{ n.isGeo }}" hint-placeholder-val="{{ false }}">
+              <span style="position: relative; display: block; width: 12px; height: 12px; border-radius: 50%; background: #0F7C73; box-shadow: 0 0 0 4px #CDEBE7, {{ n.ring }}">
+                <span style="position: absolute; left: 18px; top: 50%; transform: translateY(-50%); padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.85); color: #0B5E57; font-size: 12px; font-weight: 500; white-space: nowrap">{{ n.name }}</span>
+              </span>
+            </sc-if>
+            <sc-if value="{{ n.showLabel }}" hint-placeholder-val="{{ true }}">
+              <span style="display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 6px; border-radius: 6px; background: rgba(251,250,247,0.85)">
+                <span style="font-size: 12px; color: {{ n.labelFg }}; white-space: nowrap">{{ n.name }}</span>
+                <span style="font-size: 11px; color: #5E6573; white-space: nowrap">{{ n.sub }}</span>
+              </span>
+            </sc-if>
+          </button>
+        </sc-for>
+      </div>
+      </div>
+    </div>
+    <sc-if value="{{ showBadge }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; left: 20px; top: 20px; display: flex; padding: 6px; border-radius: 16px; border: 1px solid rgba(27,31,39,0.12); background: rgba(255,255,255,0.78); backdrop-filter: blur(10px)">
+        <svg width="44" height="44" viewBox="0 0 36 36" role="img" aria-label="Kinship"><rect width="36" height="36" rx="10" fill="#1B1F27"></rect><g transform="rotate(-9 18 18)"><rect x="9.5" y="7.5" width="4.4" height="21" rx="1.2" fill="#FFFFFF"></rect><polygon points="13.9,16.2 22.6,7.5 28,7.5 13.9,21.6" fill="#FFFFFF"></polygon><polygon points="16.4,19.2 20.9,19.2 25,23.6 20.5,23.6" fill="#FFFFFF"></polygon><polygon points="20.5,23.6 25,23.6 28.6,28.5" fill="#8FB0F5"></polygon><polygon points="20.5,23.6 28.6,28.5 22.6,28.5" fill="#5C86E6"></polygon></g></svg>
+      </div>
+    </sc-if>
+    <div style="position: absolute; right: 20px; bottom: 28px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; flex-direction: column; border-radius: 12px; border: 1px solid rgba(27,31,39,0.12); background: rgba(255,255,255,0.72); backdrop-filter: blur(10px); overflow: hidden">
+        <button class="reset" onClick="{{ zoomIn }}" aria-label="Zoom in" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1F27" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></button>
+        <span aria-hidden="true" style="height: 1px; margin: 0 8px; background: rgba(27,31,39,0.12)"></span>
+        <button class="reset" onClick="{{ zoomOut }}" aria-label="Zoom out" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1F27" stroke-width="2" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+      </div>
+      <button class="reset" onClick="{{ fit }}" aria-label="Fit to screen" style="width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid rgba(27,31,39,0.12); background: rgba(255,255,255,0.72); backdrop-filter: blur(10px)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1F27" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg></button>
+    </div>
+    <sc-if value="{{ searchOpen }}" hint-placeholder-val="{{ false }}">
+      <div role="dialog" aria-label="Search filters" style="position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); width: 60%; min-width: 280px; max-height: 600px; overflow: auto; box-sizing: border-box; padding: 20px; border-radius: 16px; border: 1px solid rgba(27,31,39,0.12); background: rgba(255,255,255,0.97); box-shadow: 0 12px 36px rgba(27,31,39,0.16); display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; color: #1B1F27">Filter the canvas</span>
+          <span style="display: flex; gap: 8px">
+            <button class="reset" onClick="{{ clear }}" style="min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D9D6CF">Clear filters</button>
+            <button class="reset" onClick="{{ closeSearch }}" style="min-height: 36px; padding: 0 14px; border-radius: 8px; background: #1B1F27; color: #FFFFFF">Done</button>
+          </span>
+        </div>
+        <p style="margin: -8px 0 0; font-size: 13px; color: #5E6573">Showing: {{ filterLabel }}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 24px">
+          <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Show on canvas</span>
+              <span style="font-size: 12px; color: #5E6573; line-height: 1.4">Add layers to see more. Objects link straight through any layer you've hidden.</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <button class="reset" onClick="{{ layers.person.toggle }}" aria-pressed="{{ layers.person.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.person.bd }}; background: {{ layers.person.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.person.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.person.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <span style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid #2F5FD0; background: #EAF0FD; box-sizing: border-box"></span><span style="flex: 1">People</span><span style="color: #5E6573">{{ counts.known }}</span>
+              </button>
+              <div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 4px 40px; opacity: {{ layers.person.op }}"><span style="width: 16px; height: 16px; border-radius: 50%; border: 2px dashed #8A909C; box-sizing: border-box"></span><span style="flex: 1; color: #5E6573; font-size: 13px">Ghosts (not yet known)</span><span style="color: #5E6573">{{ counts.ghost }}</span></div>
+              <button class="reset" onClick="{{ layers.company.toggle }}" aria-pressed="{{ layers.company.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.company.bd }}; background: {{ layers.company.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.company.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.company.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <span style="width: 16px; height: 16px; border-radius: 4px; background: #1B1F27"></span><span style="flex: 1">Companies</span><span style="color: #5E6573">{{ counts.company }}</span>
+              </button>
+              <button class="reset" onClick="{{ layers.investor.toggle }}" aria-pressed="{{ layers.investor.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.investor.bd }}; background: {{ layers.investor.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.investor.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.investor.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <span style="width: 12px; height: 12px; margin: 2px; transform: rotate(45deg); background: #7C5CD6"></span><span style="flex: 1">Investors</span><span style="color: #5E6573">{{ counts.investor }}</span>
+              </button>
+              <button class="reset" onClick="{{ layers.industry.toggle }}" aria-pressed="{{ layers.industry.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.industry.bd }}; background: {{ layers.industry.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.industry.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.industry.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <span style="width: 16px; height: 10px; border-radius: 999px; border: 1.5px solid #B86E00; background: #FFF4E0; box-sizing: border-box"></span><span style="flex: 1">Sectors</span><span style="color: #5E6573">{{ counts.industry }}</span>
+              </button>
+              <button class="reset" onClick="{{ layers.geo.toggle }}" aria-pressed="{{ layers.geo.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.geo.bd }}; background: {{ layers.geo.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.geo.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.geo.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <span style="width: 10px; height: 10px; margin: 3px; border-radius: 50%; background: #0F7C73; box-shadow: 0 0 0 3px #CDEBE7"></span><span style="flex: 1">Places</span><span style="color: #5E6573">{{ counts.geo }}</span>
+              </button>
+              <button class="reset" onClick="{{ layers.opp.toggle }}" aria-pressed="{{ layers.opp.pressed }}" style="min-height: 44px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ layers.opp.bd }}; background: {{ layers.opp.bg }}">
+                <span style="width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ layers.opp.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ layers.opp.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2E8B47" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg><span style="flex: 1">Opportunities</span><span style="color: #5E6573">{{ counts.opp }}</span>
+              </button>
+            </div>
+          </div>
+          <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Activity</span>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{ recencyOpts }}" as="r" hint-placeholder-count="3">
+                <button class="reset" onClick="{{ r.pick }}" style="min-height: 44px; padding: 0 14px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; background: {{ r.bg }}; color: {{ r.fg }}; border: 1px solid {{ r.bd }}">
+                  <span>{{ r.label }}</span><span style="font-size: 12px; opacity: .85">{{ r.hint }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Sector</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{ sectorOpts }}" as="s" hint-placeholder-count="4">
+                <button class="reset" onClick="{{ s.pick }}" style="min-height: 44px; padding: 0 14px; border-radius: 999px; background: {{ s.bg }}; color: {{ s.fg }}; border: 1px solid #B86E00">{{ s.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Sources</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{ sourceOpts }}" as="so" hint-placeholder-count="5">
+                <button class="reset" onClick="{{ so.pick }}" aria-pressed="{{ so.pressed }}" style="min-height: 44px; padding: 0 14px; border-radius: 999px; background: {{ so.bg }}; color: {{ so.fg }}; border: 1px solid {{ so.bd }}">{{ so.label }}</button>
+              </sc-for>
+            </div>
+            <span style="font-size: 12px; color: #5E6573">Pick one or more. With none picked, everything shows.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 12px; color: #5E6573; text-transform: uppercase; letter-spacing: .08em">Display</span>
+            <button class="reset" onClick="{{ size.toggle }}" aria-pressed="{{ size.pressed }}" style="min-height: 44px; padding: 8px 12px; box-sizing: border-box; border-radius: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid {{ size.bd }}; background: {{ size.bg }}">
+              <span style="flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 1.5px solid #1B1F27; background: {{ size.cb }}; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" aria-hidden="true" style="opacity: {{ size.ck }}"><path d="M5 12l5 5 9-10"></path></svg></span>
+              <span style="display: flex; flex-direction: column; gap: 2px"><span>Size objects accordingly</span><span style="font-size: 12px; color: #5E6573">{{ size.hint }}</span></span>
+            </button>
+          </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+    <div class="searchbar" role="search" style="position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: 60%; min-width: 280px; box-sizing: border-box; height: 54px; padding: 0 10px 0 18px; display: flex; align-items: center; gap: 12px; border-radius: 16px; border: 1px solid rgba(27,31,39,0.12); background: rgba(255,255,255,0.72); backdrop-filter: blur(10px)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6573" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input type="search" aria-label="Search the network" placeholder="Search people, companies, places, sectors…" value="{{ query }}" onChange="{{ onQuery }}" onFocus="{{ openSearch }}" onClick="{{ openSearch }}" style="flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: #1B1F27; font: inherit; font-size: 15px">
+      <span style="font-size: 12px; color: #5E6573; white-space: nowrap">{{ matchLabel }}</span>
+      <span aria-label="Shortcut: Command F" style="display: flex; gap: 4px"><kbd style="min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #D9D6CF; background: #FFFFFF; color: #3A404C; font: 500 13px Inter, sans-serif">⌘</kbd><kbd style="min-width: 26px; height: 26px; box-sizing: border-box; padding: 0 6px; display: flex; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #D9D6CF; background: #FFFFFF; color: #3A404C; font: 500 13px Inter, sans-serif">F</kbd></span>
+    </div>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  data() {
+    // Map: equirectangular, 5px per degree, lat 75 at top. Places sit at their real coordinates.
+    const geo = (lon, lat) => ({ x: Math.round((lon + 180) * 5), y: Math.round((75 - lat) * 5) });
+    return [
+      Object.assign({id:'g1',t:'geo',n:'London'}, geo(-0.13, 51.51)),
+      Object.assign({id:'g2',t:'geo',n:'Lagos'}, geo(3.38, 6.52)),
+      Object.assign({id:'g3',t:'geo',n:'Nairobi'}, geo(36.82, -1.29)),
+      Object.assign({id:'g4',t:'geo',n:'Dubai'}, geo(55.27, 25.2)),
+      Object.assign({id:'g5',t:'geo',n:'Cape Town'}, geo(18.42, -33.92)),
+      {id:'i1',t:'industry',n:'Payments',x:720,y:300},
+      {id:'i2',t:'industry',n:'Neobanking',x:720,y:150},
+      {id:'i3',t:'industry',n:'Digital assets',x:1320,y:430},
+      {id:'i4',t:'industry',n:'AI',x:1190,y:580},
+      {id:'c1',t:'company',n:'Kestrel Pay',m:'KP',x:830,y:410,ind:'i1',geo:'g2'},
+      {id:'c2',t:'company',n:'Meridian Pay',m:'MP',x:1000,y:430,ind:'i1',geo:'g3'},
+      {id:'c3',t:'company',n:'Northline Bank',m:'NB',x:810,y:70,ind:'i2',geo:'g1'},
+      {id:'c4',t:'company',n:'Sahel Wallet',m:'SW',x:1180,y:450,ind:'i3',geo:'g3'},
+      {id:'c5',t:'company',n:'Orbit Ledger',m:'OL',x:1280,y:300,ind:'i3',geo:'g4'},
+      {id:'c6',t:'company',n:'Fynbos AI',m:'FA',x:1080,y:600,ind:'i4',geo:'g5'},
+      {id:'v1',t:'investor',n:'Harbour Ventures',x:960,y:230,inv:['c1','c4']},
+      {id:'v2',t:'investor',n:'Atlas Capital',x:1010,y:90,inv:['c3','c6']},
+      {id:'o1',t:'opp',n:'Fractional CTPO',stage:'Exploring',x:640,y:420,links:['p1','c1']},
+      {id:'o2',t:'opp',n:'Stablecoin build',stage:'Proposal sent',x:1440,y:330,links:['p5','c5']},
+      {id:'p1',t:'person',n:'Amara Okafor',x:760,y:500,at:'c1',k:true,d:3,ctx:'Met at a payments panel; asked about launching on a partner licence.'},
+      {id:'p2',t:'person',n:'Daniel Mensah',x:920,y:480,at:'c2',k:true,d:210,ctx:'Former colleague; last exchange was a WhatsApp thread.'},
+      {id:'p3',t:'person',n:'Tom Reilly',x:660,y:70,at:'c3',k:true,d:41,ctx:'Introduced via Atlas Capital; discussed core banking vendors.'},
+      {id:'p4',t:'person',n:'Wanjiru Kamau',x:1270,y:520,at:'c4',k:false,ctx:'On an event speaker list; no contact yet.'},
+      {id:'p5',t:'person',n:'Yusuf Haddad',x:1400,y:220,at:'c5',k:true,d:120,ctx:'Email thread on stablecoin custody.'},
+      {id:'p6',t:'person',n:'Lize van Wyk',x:900,y:600,at:'c6',k:true,d:2,ctx:'Local founder; coffee last week.'},
+      {id:'p7',t:'person',n:'Priya Nair',x:1060,y:200,at:'v1',k:true,d:18,ctx:'Partner; backs Kestrel Pay and Sahel Wallet.'},
+      {id:'p8',t:'person',n:'Sam Fitzgerald',x:1140,y:70,at:'v2',k:false,ctx:'LinkedIn connection; never met or messaged.'},
+      {id:'p9',t:'person',n:'Grace Adeyemi',x:1160,y:350,at:'c2',k:false,ctx:'Appears in a Gmail thread cc list; no direct exchange.'}
+    ];
+  }
+  renderVals() {
+    const st = this.state || {};
+    const sector = st.sector || null;
+    const recency = st.recency || 'all';
+    const selected = st.selected || null;
+    const showGhosts = true;
+    const promoted = st.promoted || {};
+    const N = this.data().map(n => (n.t === 'person' && promoted[n.id]) ? Object.assign({}, n, { k: true, d: 0, ctx: n.ctx + ' Marked as known.' }) : n);
+    const byId = {}; N.forEach(n => { byId[n.id] = n; });
+    const isGhost = n => n.t === 'person' && !n.k;
+    const E = [];
+    N.forEach(n => {
+      if (n.t === 'company') { E.push([n.id, n.ind]); E.push([n.id, n.geo]); }
+      if (n.t === 'investor') n.inv.forEach(c => E.push([n.id, c]));
+      if (n.t === 'person') E.push([n.id, n.at]);
+      if (n.t === 'opp') n.links.forEach(l => E.push([n.id, l]));
+    });
+    const all = () => new Set(N.map(n => n.id));
+    let litS = all();
+    if (sector) {
+      litS = new Set([sector]);
+      N.filter(n => n.t === 'company' && n.ind === sector).forEach(c => { litS.add(c.id); litS.add(c.geo); });
+      N.filter(n => n.t === 'investor' && n.inv.some(c => litS.has(c))).forEach(v => litS.add(v.id));
+      N.filter(n => n.t === 'person' && litS.has(n.at)).forEach(p => litS.add(p.id));
+    }
+    let litR = all();
+    if (recency !== 'all') {
+      litR = new Set();
+      N.filter(n => n.t === 'person' && n.k && (recency === 'active' ? n.d <= 30 : n.d >= 90)).forEach(p => {
+        litR.add(p.id); litR.add(p.at);
+        const a = byId[p.at];
+        if (a.t === 'company') { litR.add(a.ind); litR.add(a.geo); }
+        N.filter(v => v.t === 'investor' && v.inv.indexOf(p.at) >= 0).forEach(v => litR.add(v.id));
+      });
+    }
+    N.filter(n => n.t === 'opp').forEach(o => {
+      if (o.links.some(l => litS.has(l))) litS.add(o.id);
+      if (o.links.some(l => litR.has(l))) litR.add(o.id);
+    });
+    const zoomV = st.zoom || 1;
+    const query = st.query || '';
+    const q = query.trim().toLowerCase();
+    const litQ = new Set();
+    let matchCount = 0;
+    if (q) {
+      N.filter(n => (n.n + ' ' + (n.stage || '')).toLowerCase().indexOf(q) >= 0).forEach(n => {
+        matchCount++; litQ.add(n.id);
+        E.forEach(e => { if (e[0] === n.id) litQ.add(e[1]); if (e[1] === n.id) litQ.add(e[0]); });
+      });
+    }
+    const layerKeys = ['person', 'company', 'investor', 'industry', 'geo', 'opp'];
+    const layerOn = Object.assign({ person: true, company: false, investor: false, industry: false, geo: false, opp: false }, st.layers || {});
+    const shown = id => !!layerOn[byId[id].t];
+    // Sources: which import each person came from; other objects inherit the sources of the people they relate to.
+    const SRCLABEL = { linkedin: 'LinkedIn', gmail: 'Gmail', contacts: 'Contacts', whatsapp: 'WhatsApp', telegram: 'Telegram' };
+    const SRC = { p1: ['linkedin', 'whatsapp'], p2: ['whatsapp', 'contacts'], p3: ['linkedin', 'gmail'], p4: ['linkedin'], p5: ['gmail', 'telegram'], p6: ['whatsapp', 'contacts'], p7: ['gmail', 'linkedin'], p8: ['linkedin', 'telegram'], p9: ['gmail'] };
+    const srcState = st.sources || {};
+    const srcSel = Object.keys(SRCLABEL).filter(k => srcState[k]);
+    const relOf = p => {
+      const r = new Set([p.id, p.at]); const a = byId[p.at];
+      if (a.t === 'company') { r.add(a.ind); r.add(a.geo); }
+      N.filter(v => v.t === 'investor' && v.inv.indexOf(p.at) >= 0).forEach(v => r.add(v.id));
+      N.filter(o => o.t === 'opp' && o.links.some(l => r.has(l))).forEach(o => r.add(o.id));
+      return r;
+    };
+    const objSrc = {};
+    N.filter(n => n.t === 'person').forEach(p => { const r = relOf(p); (SRC[p.id] || []).forEach(s => r.forEach(id => { (objSrc[id] = objSrc[id] || new Set()).add(s); })); });
+    const srcHide = id => srcSel.length > 0 && !srcSel.some(s => objSrc[id] && objSrc[id].has(s));
+    const hidden = id => !shown(id) || srcHide(id);
+    // Choosing a sector ticks the Sectors layer; clearing it unticks the layer.
+    const setSector = (id, sel) => {
+      const next = Object.assign({}, layerOn, { industry: !!id });
+      if (!layerKeys.some(x => next[x])) next.person = true;
+      const u = { sector: id, layers: next };
+      if (sel) u.selected = sel;
+      this.setState(u);
+    };
+    // Visible links: direct, or through exactly one hidden object (e.g. Lize → [Fynbos AI] → AI).
+    const adj = {}; N.forEach(n => { adj[n.id] = []; });
+    E.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    const VE = []; const seenPair = {};
+    const addPair = (a, b, via) => { const k = a < b ? a + '|' + b : b + '|' + a; if (a !== b && !seenPair[k]) { seenPair[k] = true; VE.push([a, b, via]); } };
+    N.filter(n => shown(n.id)).forEach(n => {
+      adj[n.id].forEach(b => {
+        if (shown(b)) addPair(n.id, b, null);
+        else adj[b].forEach(c => { if (c !== n.id && shown(c)) addPair(n.id, c, b); });
+      });
+    });
+    const lit = id => litS.has(id) && litR.has(id) && !hidden(id) && (!q || litQ.has(id));
+    const pick = n => () => {
+      if (n.t === 'industry') setSector(sector === n.id ? null : n.id, n.id);
+      else this.setState({ selected: n.id });
+      centerOn(n.x, n.y);
+    };
+    // Glide the view after the left bar finishes sliding (.35s), so the centre is measured on the final width.
+    function centerOn(x, y) {
+      setTimeout(() => {
+        const b = self._box; if (!b) return;
+        b.scrollTo({ left: Math.max(0, x * zoomV - b.clientWidth / 2), top: Math.max(0, y * zoomV + 24 - b.clientHeight / 2), behavior: 'smooth' });
+      }, 380);
+    }
+    const self = this;
+    const centerAll = () => {
+      const vis = N.filter(n => shown(n.id));
+      if (!vis.length) return;
+      const xs = vis.map(n => n.x), ys = vis.map(n => n.y);
+      centerOn((Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2);
+    };
+    const typeLabel = { person: 'Person', company: 'Company', investor: 'Investor', industry: 'Sector', geo: 'Place', opp: 'Opportunity' };
+    const initials = s => s.split(' ').map(w => w[0]).slice(0, 2).join('');
+    const subOf = n => n.t === 'person' ? (n.k ? (n.d === 0 ? 'today' : n.d + 'd ago') : 'not yet known') : n.t === 'investor' ? 'Investor' : n.t === 'opp' ? n.stage : '';
+    const ring = id => id === selected ? '0 0 0 3px #F6F5F1, 0 0 0 5px #1B1F27' : '0 0 0 0 transparent';
+    // Size objects accordingly: people by recency when an Activity order is set, everything else by visible connections.
+    const sizeOn = !!st.sizeOn;
+    const deg = {}; VE.forEach(([a, b]) => { deg[a] = (deg[a] || 0) + 1; deg[b] = (deg[b] || 0) + 1; });
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const scaleOf = n => {
+      if (!sizeOn) return 1;
+      if (n.t === 'person' && recency !== 'all') {
+        if (!n.k) return 0.75;
+        const t = clamp(n.d / 210, 0, 1);
+        return +(recency === 'active' ? 1.6 - t * 0.9 : 0.7 + t * 0.9).toFixed(2);
+      }
+      return +clamp(0.75 + (deg[n.id] || 0) * 0.18, 0.75, 1.6).toFixed(2);
+    };
+    const nodes = N.map(n => {
+      const g = isGhost(n);
+      return {
+        x: n.x, y: n.y, name: n.n,
+        mono: n.t === 'person' ? initials(n.n) : n.m,
+        sub: subOf(n),
+        aria: (g ? 'Ghost person' : typeLabel[n.t]) + ': ' + n.n,
+        op: lit(n.id) ? (g ? 0.75 : 1) : 0.18,
+        vis: hidden(n.id) ? 'hidden' : 'visible',
+        sc: scaleOf(n), z: Math.round(scaleOf(n) * 10),
+        ring: ring(n.id),
+        isKnown: n.t === 'person' && n.k, isGhost: g,
+        isCompany: n.t === 'company', isInvestor: n.t === 'investor', isOpp: n.t === 'opp',
+        isIndustry: n.t === 'industry', isGeo: n.t === 'geo',
+        showLabel: n.t === 'person' || n.t === 'company' || n.t === 'investor' || n.t === 'opp',
+        labelFg: g ? '#5E6573' : '#1B1F27',
+        pillBg: sector === n.id ? '#B86E00' : '#FFF4E0',
+        pillFg: sector === n.id ? '#FFFFFF' : '#8A5200',
+        pick: pick(n)
+      };
+    });
+    const edges = VE.map(([a, b]) => {
+      const A = byId[a], B = byId[b];
+      const dx = B.x - A.x, dy = B.y - A.y;
+      const hot = a === selected || b === selected;
+      const on = lit(a) && lit(b);
+      const ghosty = isGhost(A) || isGhost(B);
+      const opp = A.t === 'opp' || B.t === 'opp';
+      return {
+        x: A.x, y: A.y, len: Math.round(Math.hypot(dx, dy)),
+        ang: (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2),
+        color: hot && on ? '#1B1F27' : opp ? '#2E8B47' : '#6F7787',
+        op: (hidden(a) || hidden(b)) ? 0 : on ? (hot ? 0.9 : ghosty ? 0.25 : 0.5) : 0.08
+      };
+    });
+    const S = (byId[selected] && shown(selected)) ? byId[selected] : (N.find(n => shown(n.id)) || byId.p1);
+    const hasSel = !!(selected && byId[selected] && shown(selected));
+    const linkIds = VE.filter(e => e[0] === S.id || e[1] === S.id).map(e => e[0] === S.id ? e[1] : e[0]);
+    const links = linkIds.map(id => byId[id]).map(n => ({ name: n.n, type: isGhost(n) ? 'Ghost' : typeLabel[n.t], pick: pick(n) }));
+    const layers = {};
+    layerKeys.forEach(k => {
+      const on = !!layerOn[k];
+      layers[k] = {
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#F4F2ED' : '#FFFFFF', bd: on ? '#C9C5BB' : '#E4E2DC',
+        cb: on ? '#1B1F27' : '#FFFFFF', ck: on ? 1 : 0, op: on ? 1 : 0.45,
+        toggle: () => {
+          const next = Object.assign({}, layerOn, { [k]: !on });
+          if (!layerKeys.some(x => next[x])) return;
+          this.setState(k === 'industry' && on ? { layers: next, sector: null } : { layers: next });
+        }
+      };
+    });
+    let meta = '', ctx = S.ctx || '';
+    if (S.t === 'person') { meta = byId[S.at].n + (S.k ? ' · last touch ' + (S.d === 0 ? 'today' : S.d + ' days ago') : ' · no relationship yet'); }
+    if (S.t === 'company') { meta = byId[S.ind].n + ' · ' + byId[S.geo].n; ctx = ctx || 'Built from the people you know there and where it operates.'; }
+    if (S.t === 'investor') { meta = 'Portfolio: ' + S.inv.map(c => byId[c].n).join(', '); ctx = ctx || 'Investors link companies that share backers.'; }
+    if (S.t === 'industry') { meta = N.filter(n => n.t === 'company' && n.ind === S.id).length + ' companies in view. Click again to clear the filter.'; ctx = 'Selecting a sector lights its companies, their places, backers, people and opportunities.'; }
+    if (S.t === 'geo') { meta = N.filter(n => n.t === 'company' && n.geo === S.id).length + ' companies here'; ctx = 'Places are pinned to their real position on the map; everything else floats around them.'; }
+    if (S.t === 'opp') { meta = 'Stage: ' + S.stage; ctx = 'An opportunity ties the people and companies involved in a deal, role or project.'; }
+    const recDefs = [
+      { k: 'all', label: 'Everyone', hint: '' },
+      { k: 'active', label: 'Most recent', hint: '≤ 30 days' },
+      { k: 'dormant', label: 'Least active', hint: '90+ days' }
+    ];
+    const seg = (on) => ({ bg: on ? '#1B1F27' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B1F27', bd: on ? '#1B1F27' : '#D9D6CF' });
+    const recencyOpts = recDefs.map(r => Object.assign({ label: r.label, hint: r.hint, pick: () => this.setState({ recency: r.k }) }, seg(recency === r.k)));
+    const peopleOpts = [
+      Object.assign({ label: 'Known only', pick: () => this.setState({ showGhosts: false }) }, seg(!showGhosts)),
+      Object.assign({ label: 'Include ghosts', pick: () => this.setState({ showGhosts: true }) }, seg(showGhosts))
+    ];
+    const sectorOpts = N.filter(n => n.t === 'industry').map(n => ({
+      label: n.n,
+      bg: sector === n.id ? '#B86E00' : '#FFFFFF',
+      fg: sector === n.id ? '#FFFFFF' : '#8A5200',
+      pick: () => setSector(sector === n.id ? null : n.id, n.id)
+    }));
+    const counts = { known: 0, ghost: 0, company: 0, investor: 0, industry: 0, geo: 0, opp: 0 };
+    N.forEach(n => { if (n.t === 'person') counts[n.k ? 'known' : 'ghost']++; else counts[n.t]++; });
+    const recLabel = { all: 'everyone', active: 'most recent (≤ 30 days)', dormant: 'least active (90+ days)' }[recency];
+    const filterLabel = (sector ? byId[sector].n + ' · ' : 'All sectors · ') + recLabel;
+    return {
+      nodes, edges, counts, filterLabel, recencyOpts, sectorOpts, peopleOpts, layers,
+      sourceOpts: Object.keys(SRCLABEL).map(k => {
+        const on = !!srcState[k];
+        return {
+          label: SRCLABEL[k], pressed: on ? 'true' : 'false',
+          bg: on ? '#1B1F27' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1B1F27', bd: on ? '#1B1F27' : '#D9D6CF',
+          pick: () => this.setState({ sources: Object.assign({}, srcState, { [k]: !on }) })
+        };
+      }),
+      size: {
+        pressed: sizeOn ? 'true' : 'false',
+        bg: sizeOn ? '#F4F2ED' : '#FFFFFF', bd: sizeOn ? '#C9C5BB' : '#E4E2DC',
+        cb: sizeOn ? '#1B1F27' : '#FFFFFF', ck: sizeOn ? 1 : 0,
+        hint: recency === 'active' ? 'Most recent people largest' : recency === 'dormant' ? 'Least active people largest' : 'Most connected objects largest',
+        toggle: () => this.setState({ sizeOn: !sizeOn })
+      },
+      query,
+      searchOpen: !!st.searchOpen,
+      asideW: hasSel ? 300 : 0, asideHidden: hasSel ? 'false' : 'true', showBadge: !hasSel,
+      deselect: () => { if (!selected) return; this.setState({ selected: null }); centerAll(); },
+      openSearch: () => { if (!st.searchOpen) this.setState({ searchOpen: true }); },
+      closeSearch: () => this.setState({ searchOpen: false }),
+      onQuery: ev => this.setState({ query: ev.target.value }),
+      matchLabel: q ? (matchCount === 1 ? '1 match' : matchCount + ' matches') : '',
+      zoom: zoomV, zw: Math.round(1800 * zoomV), zh: Math.round(640 * zoomV),
+      zoomIn: () => this.setState({ zoom: Math.min(2, +(zoomV + 0.2).toFixed(2)) }),
+      zoomOut: () => this.setState({ zoom: Math.max(0.4, +(zoomV - 0.2).toFixed(2)) }),
+      fit: () => { const b = this._box; if (!b) return; const z = Math.max(0.3, Math.min(b.clientWidth / 1800, (b.clientHeight - 48) / 640)); this.setState({ zoom: +z.toFixed(3) }); b.scrollLeft = 0; b.scrollTop = 0; },
+      setBox: el => { if (el) this._box = el; if (el && !this._scrolled) { this._scrolled = true; el.scrollLeft = Math.max(0, 1030 - el.clientWidth / 2); } },
+      sel: {
+        typeLabel: isGhost(S) ? 'Person · ghost' : typeLabel[S.t], name: S.n, meta, ctx: ctx || '—', links,
+        isGhost: isGhost(S),
+        sources: Object.keys(SRCLABEL).filter(k => objSrc[S.id] && objSrc[S.id].has(k)).map(k => ({ label: SRCLABEL[k] })),
+        promote: () => this.setState({ promoted: Object.assign({}, promoted, { [S.id]: true }) })
+      },
+      clear: () => { const next = Object.assign({}, layerOn, { industry: false }); if (!layerKeys.some(x => next[x])) next.person = true; this.setState({ sector: null, recency: 'all', showGhosts: true, query: '', layers: next, sources: {} }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
